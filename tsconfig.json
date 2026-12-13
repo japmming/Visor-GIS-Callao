@@ -1,0 +1,1 @@
+{"compilerOptions":{"target":"ES2020","lib":["ES2020","DOM"],"module":"ESNext","moduleResolution":"Bundler","jsx":"react-jsx","strict":true,"paths":{"@turf/turf":["./node_modules/@turf/turf/index.d.ts"],"@turf/*":["./node_modules/@turf/*/dist/js/index.d.ts"]},"noEmit":true,"skipLibCheck":true},"include":["src"]}
