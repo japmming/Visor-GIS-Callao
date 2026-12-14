@@ -1,25 +1,180 @@
 import { Download, Trash2 } from 'lucide-react';
 import { aCSV, aGeoJSON } from '../exportar';
-import type { Modo, Propuesta, Rec } from '../types';
-export interface Filtro { etiqueta: string; valor: string; opciones: string[]; cambiar: (v: string) => void }
-interface P {
-  abierto: boolean; kpis: [string, string | number][]; filtros: Filtro[]; capas: [string, string, number | string][]; ver: Record<string, boolean>; alternar: (k: string) => void;
-  modo: Modo; setModo: (m: Modo) => void; recs: Rec[]; ir: (r: Rec) => void; propuestas: Propuesta[]; limpiar: () => void;
+import { etiquetaCapa } from '../constants/labels';
+import type { CapaKey, ModoVisualizacion, Propuesta, Rec, VisibilidadCapas } from '../types';
+
+export interface FiltroUI {
+  etiqueta: string;
+  valor: string;
+  opciones: string[];
+  cambiar: (v: string) => void;
 }
-export default function Sidebar(p: P) {
-  return <aside className={p.abierto ? '' : 'cerrado'}>
-    <section className="kpis">{p.kpis.map(([k, v]) => <div key={k}><b>{v}</b>{k}</div>)}</section>
-    <h2>Visualización de delitos</h2>
-    <nav>{(['Híbrido', 'Hexágonos', 'Clústeres'] as Modo[]).map(m => <button key={m} className={p.modo === m ? 'activo' : ''} onClick={() => p.setModo(m)}>{m}</button>)}</nav>
-    <h2>Filtros</h2>
-    {p.filtros.map(f => <label key={f.etiqueta}>{f.etiqueta}<select value={f.valor} onChange={e => f.cambiar(e.target.value)}><option value="">Todos</option>{f.opciones.map(o => <option key={o}>{o}</option>)}</select></label>)}
-    <h2>Capas</h2>
-    {p.capas.map(([k, n, c]) => <label key={k} className="capa">{n}<b>{c}</b><input type="checkbox" checked={!!p.ver[k]} onChange={() => p.alternar(k)} /></label>)}
-    <h2>Top 10 prioridades</h2>
-    {p.recs.slice(0, 10).map(r => <button key={`${r.pos}`} className="fila" onClick={() => p.ir(r)}><b>{r.indice.toFixed(0)}</b>{r.referencia}</button>)}
-    <h2>Propuestas</h2>
-    <button disabled={!p.propuestas.length} onClick={() => aCSV(p.propuestas)}><Download size={14} /> Exportar CSV</button>
-    <button disabled={!p.propuestas.length} onClick={() => aGeoJSON(p.propuestas)}><Download size={14} /> Exportar GeoJSON</button>
-    <button className="peligro" disabled={!p.propuestas.length} onClick={p.limpiar}><Trash2 size={14} /> Eliminar todas</button>
-  </aside>;
+
+interface SidebarProps {
+  abierto: boolean;
+  kpis: [string, string | number][];
+  filtros: FiltroUI[];
+  ver: VisibilidadCapas;
+  alternar: (k: CapaKey) => void;
+  modo: ModoVisualizacion;
+  modos: ModoVisualizacion[];
+  setModo: (m: ModoVisualizacion) => void;
+  recs: Rec[];
+  ir: (r: Rec) => void;
+  propuestas: Propuesta[];
+  limpiar: () => void;
+  conteosCapas: Record<CapaKey, number | string>;
+}
+
+const CAPAS_ORDEN: CapaKey[] = [
+  'delitos',
+  'camaras',
+  'puestos',
+  'comisarias',
+  'recomendaciones',
+  'propuestas',
+  'radios',
+  'distritos',
+  'departamental',
+];
+
+export default function Sidebar({
+  abierto,
+  kpis,
+  filtros,
+  ver,
+  alternar,
+  modo,
+  modos,
+  setModo,
+  recs,
+  ir,
+  propuestas,
+  limpiar,
+  conteosCapas,
+}: SidebarProps) {
+  const top = recs.slice(0, 10);
+
+  return (
+    <aside id="panel-lateral" className={abierto ? 'sidebar' : 'sidebar cerrado'} aria-label="Panel de control">
+      <section className="panel-seccion">
+        <div className="seccion-header">
+          <h2>Indicadores</h2>
+          <p className="seccion-ayuda">Resumen según los filtros activos.</p>
+        </div>
+        <div className="kpis">
+          {kpis.map(([label, value]) => (
+            <div key={label} className="kpi">
+              <span className="kpi-valor">{typeof value === 'number' ? value.toLocaleString('es-PE') : value}</span>
+              <span className="kpi-label">{label}</span>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="panel-seccion">
+        <div className="seccion-header">
+          <h2>Visualización de delitos</h2>
+          <p className="seccion-ayuda">Cambia cómo se representan los incidentes.</p>
+        </div>
+        <div className="segmentado" role="radiogroup" aria-label="Modo de visualización">
+          {modos.map((m) => (
+            <button
+              key={m}
+              type="button"
+              role="radio"
+              aria-checked={modo === m}
+              className={modo === m ? 'btn seg activo' : 'btn seg'}
+              onClick={() => setModo(m)}
+            >
+              {m}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section className="panel-seccion">
+        <div className="seccion-header">
+          <h2>Filtros</h2>
+          <p className="seccion-ayuda">Acota el análisis por territorio y tipo de incidente.</p>
+        </div>
+        <div className="filtros">
+          {filtros.map((f) => (
+            <label key={f.etiqueta} className="campo">
+              <span className="campo-label">{f.etiqueta}</span>
+              <select className="input" value={f.valor} onChange={(e) => f.cambiar(e.target.value)}>
+                <option value="">Todos</option>
+                {f.opciones.map((opcion) => (
+                  <option key={opcion} value={opcion}>
+                    {opcion}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ))}
+        </div>
+      </section>
+
+      <section className="panel-seccion">
+        <div className="seccion-header">
+          <h2>Capas</h2>
+          <p className="seccion-ayuda">Muestra u oculta información en el mapa.</p>
+        </div>
+        <div className="capas-lista">
+          {CAPAS_ORDEN.map((key) => (
+            <label key={key} className="capa-item">
+              <span className="capa-check">
+                <input type="checkbox" checked={!!ver[key]} onChange={() => alternar(key)} />
+                <span className="capa-nombre">{etiquetaCapa(key)}</span>
+              </span>
+              <span className="capa-conteo">{conteosCapas[key] === '' ? '—' : conteosCapas[key]}</span>
+            </label>
+          ))}
+        </div>
+      </section>
+
+      <section className="panel-seccion">
+        <div className="seccion-header">
+          <h2>Prioridades sugeridas</h2>
+          <p className="seccion-ayuda">Top 10 ubicaciones con mayor potencial de cobertura.</p>
+        </div>
+        {top.length === 0 ? (
+          <p className="vacio">No hay recomendaciones con los filtros actuales.</p>
+        ) : (
+          <ol className="ranking">
+            {top.map((r, i) => (
+              <li key={`${r.pos[0]}-${r.pos[1]}-${i}`}>
+                <button type="button" className="ranking-item" onClick={() => ir(r)} title="Ver en el mapa">
+                  <span className="ranking-score">{r.indice.toFixed(0)}</span>
+                  <span className="ranking-texto">
+                    <span className="ranking-ref">{r.referencia}</span>
+                    <span className="ranking-meta">{r.n} delitos en 250 m · {r.libres} sin cobertura</span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
+
+      <section className="panel-seccion">
+        <div className="seccion-header">
+          <h2>Propuestas</h2>
+          <p className="seccion-ayuda">Cámaras planteadas por el usuario. Se guardan en este navegador.</p>
+        </div>
+        <div className="acciones-propuestas">
+          <button type="button" className="btn" disabled={!propuestas.length} onClick={() => aCSV(propuestas)}>
+            <Download size={14} aria-hidden="true" /> Exportar CSV
+          </button>
+          <button type="button" className="btn" disabled={!propuestas.length} onClick={() => aGeoJSON(propuestas)}>
+            <Download size={14} aria-hidden="true" /> Exportar GeoJSON
+          </button>
+          <button type="button" className="btn peligro" disabled={!propuestas.length} onClick={limpiar}>
+            <Trash2 size={14} aria-hidden="true" /> Eliminar todas
+          </button>
+        </div>
+        {!propuestas.length && <p className="vacio">Aún no hay propuestas. Usa “Agregar cámara” en el mapa.</p>}
+      </section>
+    </aside>
+  );
 }
